@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>存錢進度器</title>
+<style>
+:root {
+  --bg: #f7f7f8;
+  --panel: #ffffff;
+  --text: #1a1a1a;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --accent: #3b82f6;
+  --accent-text: #ffffff;
+  --success: #10b981;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+  --bar-bg: #e5e7eb;
+  --bar-fill: linear-gradient(90deg,#3b82f6,#10b981);
+  --shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+[data-theme="dark"] {
+  --bg: #0f1115;
+  --panel: #1a1d23;
+  --text: #e5e7eb;
+  --muted: #9ca3af;
+  --border: #2a2f37;
+  --accent: #60a5fa;
+  --accent-text: #0b0d11;
+  --success: #34d399;
+  --warn: #fbbf24;
+  --danger: #f87171;
+  --bar-bg: #2a2f37;
+  --bar-fill: linear-gradient(90deg,#60a5fa,#34d399);
+  --shadow: 0 1px 3px rgba(0,0,0,.4);
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0;
+  background: var(--bg); color: var(--text);
+  font-family: -apple-system, "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.app { max-width: 760px; margin: 0 auto; padding: 16px; }
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 16px;
+}
+header h1 { font-size: 18px; margin: 0; }
+header .date { color: var(--muted); font-size: 13px; }
+.row { display: flex; gap: 8px; align-items: center; }
+button {
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 12px; cursor: pointer; font-size: 14px;
+  font-family: inherit;
+}
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button.danger { color: var(--danger); }
+button.icon { padding: 6px 10px; }
+input, select, textarea {
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; font-size: 14px; font-family: inherit;
+  width: 100%;
+}
+label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+.field { margin-bottom: 12px; }
+.panel {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 12px; padding: 16px; margin-bottom: 12px;
+  box-shadow: var(--shadow);
+}
+.goal-card { cursor: pointer; }
+.goal-card h3 { margin: 0 0 4px; font-size: 15px; }
+.goal-meta { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.bar-wrap {
+  background: var(--bar-bg); border-radius: 999px;
+  height: 12px; overflow: hidden; position: relative;
+}
+.bar-fill {
+  height: 100%; background: var(--bar-fill);
+  border-radius: 999px; transition: width .4s ease;
+}
+.bar-meta {
+  display: flex; justify-content: space-between;
+  font-size: 12px; color: var(--muted); margin-top: 4px;
+}
+.empty { color: var(--muted); text-align: center; padding: 24px; }
+.entries-list .entry {
+  display: flex; justify-content: space-between;
+  padding: 8px 0; border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.entries-list .entry:last-child { border-bottom: none; }
+.entry .amt.pos { color: var(--success); font-weight: 600; }
+.entry .amt.neg { color: var(--danger); font-weight: 600; }
+.entry .meta { color: var(--muted); font-size: 12px; }
+.tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+.tabs button { flex: 1; }
+.tabs button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.modal-bg {
+  position: fixed; inset: 0; background: rgba(0,0,0,.5);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 100; padding: 16px;
+}
+.modal {
+  background: var(--panel); border-radius: 12px; padding: 20px;
+  max-width: 480px; width: 100%; max-height: 90vh; overflow-y: auto;
+}
+.modal h2 { margin-top: 0; font-size: 17px; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.hidden { display: none !important; }
+.stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin: 12px 0; }
+.stat { text-align: center; padding: 8px; background: var(--bg); border-radius: 8px; }
+.stat .label { font-size: 11px; color: var(--muted); }
+.stat .value { font-size: 16px; font-weight: 700; margin-top: 2px; }
+.section-title { font-size: 13px; color: var(--muted); margin: 16px 0 8px; }
+.applies-list label.chk { display: flex; align-items: center; gap: 8px; padding: 6px 0; color: var(--text); }
+.applies-list input[type=checkbox] { width: auto; }
+.drag-handle { cursor: grab; color: var(--muted); padding: 0 6px; user-select: none; }
+.goal-row { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; background: var(--bg); }
+.goal-row .name { flex: 1; font-size: 14px; }
+.goal-row.dragging { opacity: .4; }
+.tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; background: var(--bar-bg); color: var(--muted); }
+.tag.done { background: var(--success); color: #fff; }
+.tag.expired { background: var(--warn); color: #fff; }
+@media (max-width: 480px) {
+  .app { padding: 12px; }
+  .stats { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>存錢進度器</h1>
+      <div class="date" id="todayLabel"></div>
+    </div>
+    <div class="row">
+      <button class="icon" id="themeBtn" title="切換主題">🌓</button>
+      <button class="icon" id="settingsBtn" title="設定">⚙️</button>
+    </div>
+  </header>
+
+  <!-- 主畫面 -->
+  <section id="mainView">
+    <button class="primary" id="addEntryBtn" style="width:100%;padding:14px;font-size:16px;margin-bottom:12px;">+ 記一筆</button>
+
+    <div class="section-title">啟用中目標</div>
+    <div id="goalsList"></div>
+
+    <div class="section-title">最近紀錄</div>
+    <div class="panel">
+      <div class="entries-list" id="recentEntries"></div>
+    </div>
+  </section>
+
+  <!-- 目標詳情 -->
+  <section id="detailView" class="hidden">
+    <button id="backBtn">← 返回</button>
+    <div class="panel" style="margin-top:12px;">
+      <h2 id="detailName" style="margin:0 0 4px;"></h2>
+      <div class="goal-meta" id="detailMeta"></div>
+      <div class="bar-wrap"><div class="bar-fill" id="detailBar"></div></div>
+      <div class="bar-meta" id="detailBarMeta"></div>
+      <div class="stats">
+        <div class="stat"><div class="label">累積存入</div><div class="value" id="statSaved"></div></div>
+        <div class="stat"><div class="label">累積錯失</div><div class="value" id="statLost"></div></div>
+        <div class="stat"><div class="label">距離目標</div><div class="value" id="statRemain"></div></div>
+      </div>
+      <div class="section-title">相關紀錄</div>
+      <div class="entries-list" id="detailEntries"></div>
+    </div>
+  </section>
+</div>
+
+<!-- Modal: 記一筆 -->
+<div class="modal-bg hidden" id="entryModal">
+  <div class="modal">
+    <h2>記一筆</h2>
+    <div class="field">
+      <label>類型</label>
+      <select id="entryType">
+        <option value="save">省下了 (進度+)</option>
+        <option value="spend">多花了 (記錄錯失)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>金額</label>
+      <input type="number" id="entryAmount" min="0" step="1" placeholder="例如 100">
+    </div>
+    <div class="field">
+      <label>日期</label>
+      <input type="date" id="entryDate">
+    </div>
+    <div class="field">
+      <label>備註</label>
+      <input type="text" id="entryNote" placeholder="例如：今天少買一塊雞排">
+    </div>
+    <div class="field">
+      <label>套用到</label>
+      <select id="entryApplies">
+        <option value="all">所有啟用中的目標 (預設)</option>
+        <option value="pick">挑選特定目標…</option>
+      </select>
+      <div class="applies-list hidden" id="appliesList"></div>
+    </div>
+    <div class="modal-actions">
+      <button id="entryCancel">取消</button>
+      <button class="primary" id="entrySave">儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: 設定 -->
+<div class="modal-bg hidden" id="settingsModal">
+  <div class="modal">
+    <h2>設定 / 進階</h2>
+
+    <div class="tabs">
+      <button class="active" data-tab="goals">目標管理</button>
+      <button data-tab="theme">主題</button>
+      <button data-tab="data">資料</button>
+    </div>
+
+    <div data-pane="goals">
+      <button class="primary" id="newGoalBtn" style="width:100%;margin-bottom:8px;">+ 新增目標</button>
+      <div class="section-title">依序執行 (拖曳調整順序)</div>
+      <div id="seqGoals"></div>
+      <div class="section-title">併行執行</div>
+      <div id="parGoals"></div>
+    </div>
+
+    <div data-pane="theme" class="hidden">
+      <div class="field">
+        <label>主題模式</label>
+        <select id="themeSelect">
+          <option value="auto">跟隨系統</option>
+          <option value="light">白天</option>
+          <option value="dark">黑夜</option>
+        </select>
+      </div>
+    </div>
+
+    <div data-pane="data" class="hidden">
+      <button id="exportBtn" style="width:100%;margin-bottom:8px;">匯出 JSON</button>
+      <button id="importBtn" style="width:100%;margin-bottom:8px;">匯入 JSON</button>
+      <input type="file" id="importFile" accept="application/json" class="hidden">
+      <button class="danger" id="clearBtn" style="width:100%;">清除全部資料</button>
+    </div>
+
+    <div class="modal-actions">
+      <button id="settingsClose">關閉</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: 目標編輯 -->
+<div class="modal-bg hidden" id="goalModal">
+  <div class="modal">
+    <h2 id="goalModalTitle">新增目標</h2>
+    <div class="field"><label>名稱</label><input type="text" id="goalName" placeholder="例如 出國玩日本"></div>
+    <div class="field"><label>目標金額</label><input type="number" id="goalAmount" min="1" step="1"></div>
+    <div class="field"><label>開始日期</label><input type="date" id="goalStart"></div>
+    <div class="field"><label>結束日期 (可留空)</label><input type="date" id="goalEnd"></div>
+    <div class="field">
+      <label>執行模式</label>
+      <select id="goalMode">
+        <option value="parallel">併行 (與其他併行目標一起進步)</option>
+        <option value="sequential">依序 (前面依序目標完成後才進步)</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="danger" id="goalDelete" style="margin-right:auto;">刪除</button>
+      <button id="goalCancel">取消</button>
+      <button class="primary" id="goalSave">儲存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== 資料層 ==========
+const STORE_KEY = "savingsTrackerData";
+const VERSION = 1;
+
+const defaultData = () => ({
+  version: VERSION,
+  settings: { theme: "auto" },
+  goals: [],
+  entries: [],
+});
+
+let state = loadData();
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return defaultData();
+    const parsed = JSON.parse(raw);
+    if (!parsed.version) parsed.version = VERSION;
+    if (!parsed.settings) parsed.settings = { theme: "auto" };
+    if (!parsed.goals) parsed.goals = [];
+    if (!parsed.entries) parsed.entries = [];
+    return parsed;
+  } catch (e) {
+    console.error("載入失敗", e);
+    return defaultData();
+  }
+}
+function saveData() {
+  localStorage.setItem(STORE_KEY, JSON.stringify(state));
+}
+function uuid() {
+  return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+}
+function todayISO() {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
+}
+function fmtMoney(n) {
+  return "$" + Math.round(n).toLocaleString();
+}
+function daysBetween(a, b) {
+  return Math.round((new Date(b) - new Date(a)) / 86400000);
+}
+
+// ========== 進度計算 ==========
+// 回傳每個目標的 { saved, lost } 累積值
+function computeProgress() {
+  const result = {};
+  state.goals.forEach(g => result[g.id] = { saved: 0, lost: 0 });
+
+  // 將 entries 按日期排序，依序套用，因為 sequential 目標需要時間順序
+  const sorted = [...state.entries].sort((a, b) => a.date.localeCompare(b.date));
+
+  for (const e of sorted) {
+    // 決定本筆要套用到哪些目標
+    let candidateIds;
+    if (Array.isArray(e.appliesTo)) {
+      candidateIds = e.appliesTo.filter(id => state.goals.find(g => g.id === id));
+    } else {
+      // "all" - 取該日期啟用中的目標
+      candidateIds = state.goals
+        .filter(g => isActiveOn(g, e.date, result))
+        .map(g => g.id);
+    }
+    if (candidateIds.length === 0) continue;
+
+    if (e.amount < 0) {
+      // 多花的：平均分到挑中的目標的「錯失」
+      const per = (-e.amount) / candidateIds.length;
+      candidateIds.forEach(id => result[id].lost += per);
+    } else {
+      // 省下的：分為 sequential 與 parallel
+      const candidates = candidateIds.map(id => state.goals.find(g => g.id === id));
+      const seqs = candidates.filter(g => g.mode === "sequential")
+        .sort((a, b) => (a.order || 0) - (b.order || 0));
+      const pars = candidates.filter(g => g.mode === "parallel");
+
+      // sequential：吸收第一個未達標者，溢出進下一個
+      let remain = e.amount;
+      // 但 sequential 跟 parallel 是分開分配還是合併？此處設計：
+      // 若同時挑了 seq 與 par，平均對待：先把整筆按 (seq首位 + par 數量) 平分
+      const activeSeqIdx = seqs.findIndex(g => result[g.id].saved < g.targetAmount);
+      const slots = [];
+      if (activeSeqIdx >= 0) slots.push({ type: "seq", idx: activeSeqIdx });
+      pars.forEach((g, i) => slots.push({ type: "par", idx: i }));
+      if (slots.length === 0) {
+        // 全部 seq 都達標、又沒 par：把錢倒入最後一個 seq
+        if (seqs.length > 0) {
+          result[seqs[seqs.length - 1].id].saved += remain;
+        } else {
+          // 全部已完成且只有 par：平均分回 par
+          if (pars.length) pars.forEach(g => result[g.id].saved += remain / pars.length);
+        }
+        continue;
+      }
+      const per = remain / slots.length;
+      // par 直接加
+      pars.forEach(g => result[g.id].saved += per);
+      // seq：從 activeSeqIdx 開始溢出
+      let seqLeft = activeSeqIdx >= 0 ? per : 0;
+      let i = activeSeqIdx;
+      while (seqLeft > 0 && i >= 0 && i < seqs.length) {
+        const g = seqs[i];
+        const need = Math.max(0, g.targetAmount - result[g.id].saved);
+        if (seqLeft <= need) {
+          result[g.id].saved += seqLeft;
+          seqLeft = 0;
+        } else {
+          result[g.id].saved += need;
+          seqLeft -= need;
+          i++;
+        }
+      }
+      // 若 seq 全部裝滿仍有剩，給最後一個 seq
+      if (seqLeft > 0 && seqs.length) result[seqs[seqs.length - 1].id].saved += seqLeft;
+    }
+  }
+  return result;
+}
+function isActiveOn(g, dateStr, progressSoFar) {
+  if (dateStr < g.startDate) return false;
+  if (g.endDate && dateStr > g.endDate) return false;
+  // 已達標的目標不再吸收新 entry
+  const saved = progressSoFar ? progressSoFar[g.id].saved : 0;
+  if (saved >= g.targetAmount) return false;
+  return true;
+}
+function isActiveToday(g) {
+  const t = todayISO();
+  if (t < g.startDate) return false;
+  if (g.endDate && t > g.endDate) return false;
+  return true;
+}
+
+// ========== 渲染 ==========
+function applyTheme() {
+  const t = state.settings.theme;
+  let actual = t;
+  if (t === "auto") {
+    actual = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  document.documentElement.setAttribute("data-theme", actual);
+}
+function render() {
+  document.getElementById("todayLabel").textContent = todayISO();
+  renderMain();
+}
+function renderMain() {
+  const progress = computeProgress();
+  const list = document.getElementById("goalsList");
+  list.innerHTML = "";
+  const active = state.goals.filter(isActiveToday);
+  // 排序：sequential 先，依 order；parallel 後
+  active.sort((a, b) => {
+    if (a.mode !== b.mode) return a.mode === "sequential" ? -1 : 1;
+    return (a.order || 0) - (b.order || 0);
+  });
+  if (active.length === 0) {
+    list.innerHTML = '<div class="panel empty">尚無啟用中目標，請從右上角設定 ⚙️ 新增。</div>';
+  } else {
+    active.forEach(g => list.appendChild(goalCard(g, progress[g.id])));
+  }
+  // 最近紀錄
+  const re = document.getElementById("recentEntries");
+  re.innerHTML = "";
+  const recent = [...state.entries].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+  if (recent.length === 0) {
+    re.innerHTML = '<div class="empty">還沒有任何紀錄</div>';
+  } else {
+    recent.forEach(e => re.appendChild(entryRow(e)));
+  }
+}
+function goalCard(g, prog) {
+  const d = document.createElement("div");
+  d.className = "panel goal-card";
+  const pct = Math.min(100, (prog.saved / g.targetAmount) * 100);
+  const done = prog.saved >= g.targetAmount;
+  const remainDays = g.endDate ? daysBetween(todayISO(), g.endDate) : null;
+  d.innerHTML = `
+    <h3>${escapeHtml(g.name)} ${done ? '<span class="tag done">已達標</span>' : ''} <span class="tag">${g.mode === "sequential" ? "依序#" + (g.order || "?") : "併行"}</span></h3>
+    <div class="goal-meta">${g.startDate}${g.endDate ? " ~ " + g.endDate : " ~ 無期限"}${remainDays !== null ? " · 剩 " + remainDays + " 天" : ""}</div>
+    <div class="bar-wrap"><div class="bar-fill" style="width:${pct}%"></div></div>
+    <div class="bar-meta"><span>${fmtMoney(prog.saved)} / ${fmtMoney(g.targetAmount)}</span><span>${pct.toFixed(1)}%</span></div>
+  `;
+  d.addEventListener("click", () => openDetail(g.id));
+  return d;
+}
+function entryRow(e) {
+  const d = document.createElement("div");
+  d.className = "entry";
+  const cls = e.amount >= 0 ? "pos" : "neg";
+  const sign = e.amount >= 0 ? "+" : "−";
+  d.innerHTML = `
+    <div>
+      <div>${escapeHtml(e.note || "(無備註)")}</div>
+      <div class="meta">${e.date}${Array.isArray(e.appliesTo) ? " · 指定 " + e.appliesTo.length + " 個目標" : ""}</div>
+    </div>
+    <div class="amt ${cls}">${sign}${fmtMoney(Math.abs(e.amount))}</div>
+  `;
+  return d;
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+// ========== 詳情頁 ==========
+function openDetail(goalId) {
+  const g = state.goals.find(x => x.id === goalId);
+  if (!g) return;
+  const prog = computeProgress()[goalId];
+  document.getElementById("mainView").classList.add("hidden");
+  document.getElementById("detailView").classList.remove("hidden");
+  document.getElementById("detailName").textContent = g.name;
+  document.getElementById("detailMeta").textContent = `${g.startDate}${g.endDate ? " ~ " + g.endDate : " ~ 無期限"} · ${g.mode === "sequential" ? "依序 #" + (g.order || "?") : "併行"}`;
+  const pct = Math.min(100, (prog.saved / g.targetAmount) * 100);
+  document.getElementById("detailBar").style.width = pct + "%";
+  document.getElementById("detailBarMeta").innerHTML = `<span>${fmtMoney(prog.saved)} / ${fmtMoney(g.targetAmount)}</span><span>${pct.toFixed(1)}%</span>`;
+  document.getElementById("statSaved").textContent = fmtMoney(prog.saved);
+  document.getElementById("statLost").textContent = fmtMoney(prog.lost);
+  document.getElementById("statRemain").textContent = fmtMoney(Math.max(0, g.targetAmount - prog.saved));
+
+  const list = document.getElementById("detailEntries");
+  list.innerHTML = "";
+  const related = state.entries.filter(e => {
+    if (Array.isArray(e.appliesTo)) return e.appliesTo.includes(goalId);
+    // "all" - 該 entry 日期此目標啟用中
+    return isActiveOn(g, e.date) || true; // 顯示所有 all 紀錄（簡化）
+  }).sort((a, b) => b.date.localeCompare(a.date));
+  if (related.length === 0) {
+    list.innerHTML = '<div class="empty">尚無相關紀錄</div>';
+  } else {
+    related.forEach(e => list.appendChild(entryRow(e)));
+  }
+}
+document.getElementById("backBtn").addEventListener("click", () => {
+  document.getElementById("detailView").classList.add("hidden");
+  document.getElementById("mainView").classList.remove("hidden");
+  render();
+});
+
+// ========== 記一筆 Modal ==========
+const entryModal = document.getElementById("entryModal");
+document.getElementById("addEntryBtn").addEventListener("click", () => openEntryModal());
+function openEntryModal() {
+  document.getElementById("entryType").value = "save";
+  document.getElementById("entryAmount").value = "";
+  document.getElementById("entryDate").value = todayISO();
+  document.getElementById("entryNote").value = "";
+  document.getElementById("entryApplies").value = "all";
+  document.getElementById("appliesList").classList.add("hidden");
+  // 填入挑選清單
+  const al = document.getElementById("appliesList");
+  al.innerHTML = "";
+  state.goals.forEach(g => {
+    const id = "chk-" + g.id;
+    const wrap = document.createElement("label");
+    wrap.className = "chk";
+    wrap.innerHTML = `<input type="checkbox" value="${g.id}" id="${id}"> ${escapeHtml(g.name)}`;
+    al.appendChild(wrap);
+  });
+  entryModal.classList.remove("hidden");
+}
+document.getElementById("entryApplies").addEventListener("change", e => {
+  document.getElementById("appliesList").classList.toggle("hidden", e.target.value !== "pick");
+});
+document.getElementById("entryCancel").addEventListener("click", () => entryModal.classList.add("hidden"));
+document.getElementById("entrySave").addEventListener("click", () => {
+  const type = document.getElementById("entryType").value;
+  const amt = parseFloat(document.getElementById("entryAmount").value);
+  if (!amt || amt <= 0) { alert("請輸入有效金額"); return; }
+  const date = document.getElementById("entryDate").value || todayISO();
+  const note = document.getElementById("entryNote").value.trim();
+  const appliesMode = document.getElementById("entryApplies").value;
+  let appliesTo = "all";
+  if (appliesMode === "pick") {
+    const ids = [...document.querySelectorAll("#appliesList input:checked")].map(i => i.value);
+    if (ids.length === 0) { alert("請至少挑一個目標"); return; }
+    appliesTo = ids;
+  }
+  state.entries.push({
+    id: uuid(),
+    date,
+    amount: type === "save" ? amt : -amt,
+    note,
+    appliesTo,
+  });
+  saveData();
+  entryModal.classList.add("hidden");
+  render();
+});
+
+// ========== 設定 Modal ==========
+const settingsModal = document.getElementById("settingsModal");
+document.getElementById("settingsBtn").addEventListener("click", () => {
+  renderSettings();
+  settingsModal.classList.remove("hidden");
+});
+document.getElementById("settingsClose").addEventListener("click", () => settingsModal.classList.add("hidden"));
+document.querySelectorAll(".tabs button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tabs button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.querySelectorAll("[data-pane]").forEach(p => p.classList.add("hidden"));
+    document.querySelector(`[data-pane="${btn.dataset.tab}"]`).classList.remove("hidden");
+  });
+});
+function renderSettings() {
+  document.getElementById("themeSelect").value = state.settings.theme;
+  const seqList = document.getElementById("seqGoals");
+  const parList = document.getElementById("parGoals");
+  seqList.innerHTML = "";
+  parList.innerHTML = "";
+  const seqs = state.goals.filter(g => g.mode === "sequential")
+    .sort((a, b) => (a.order || 0) - (b.order || 0));
+  const pars = state.goals.filter(g => g.mode === "parallel");
+  if (seqs.length === 0) seqList.innerHTML = '<div class="empty" style="padding:8px;">無</div>';
+  seqs.forEach(g => seqList.appendChild(goalRow(g, true)));
+  if (pars.length === 0) parList.innerHTML = '<div class="empty" style="padding:8px;">無</div>';
+  pars.forEach(g => parList.appendChild(goalRow(g, false)));
+}
+function goalRow(g, draggable) {
+  const d = document.createElement("div");
+  d.className = "goal-row";
+  d.draggable = draggable;
+  d.dataset.id = g.id;
+  d.innerHTML = `
+    ${draggable ? '<span class="drag-handle">⋮⋮</span>' : ''}
+    <div class="name">${escapeHtml(g.name)} <span class="tag">${fmtMoney(g.targetAmount)}</span></div>
+    <button class="icon">編輯</button>
+  `;
+  d.querySelector("button").addEventListener("click", () => openGoalModal(g));
+  if (draggable) attachDrag(d);
+  return d;
+}
+let dragSrc = null;
+function attachDrag(el) {
+  el.addEventListener("dragstart", e => {
+    dragSrc = el;
+    el.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+  });
+  el.addEventListener("dragend", () => {
+    el.classList.remove("dragging");
+    dragSrc = null;
+  });
+  el.addEventListener("dragover", e => {
+    e.preventDefault();
+    if (!dragSrc || dragSrc === el) return;
+    const rect = el.getBoundingClientRect();
+    const before = (e.clientY - rect.top) < rect.height / 2;
+    el.parentNode.insertBefore(dragSrc, before ? el : el.nextSibling);
+  });
+  el.addEventListener("drop", e => {
+    e.preventDefault();
+    // 重新分配 order
+    const rows = [...document.querySelectorAll("#seqGoals .goal-row")];
+    rows.forEach((r, i) => {
+      const g = state.goals.find(x => x.id === r.dataset.id);
+      if (g) g.order = i + 1;
+    });
+    saveData();
+    render();
+  });
+}
+
+// ========== 目標 Modal ==========
+const goalModal = document.getElementById("goalModal");
+let editingGoalId = null;
+document.getElementById("newGoalBtn").addEventListener("click", () => openGoalModal(null));
+function openGoalModal(g) {
+  editingGoalId = g ? g.id : null;
+  document.getElementById("goalModalTitle").textContent = g ? "編輯目標" : "新增目標";
+  document.getElementById("goalName").value = g ? g.name : "";
+  document.getElementById("goalAmount").value = g ? g.targetAmount : "";
+  document.getElementById("goalStart").value = g ? g.startDate : todayISO();
+  document.getElementById("goalEnd").value = g && g.endDate ? g.endDate : "";
+  document.getElementById("goalMode").value = g ? g.mode : "parallel";
+  document.getElementById("goalDelete").style.display = g ? "" : "none";
+  goalModal.classList.remove("hidden");
+}
+document.getElementById("goalCancel").addEventListener("click", () => goalModal.classList.add("hidden"));
+document.getElementById("goalSave").addEventListener("click", () => {
+  const name = document.getElementById("goalName").value.trim();
+  const amount = parseFloat(document.getElementById("goalAmount").value);
+  const start = document.getElementById("goalStart").value;
+  const end = document.getElementById("goalEnd").value || null;
+  const mode = document.getElementById("goalMode").value;
+  if (!name || !amount || amount <= 0 || !start) { alert("請填寫名稱、金額與開始日期"); return; }
+  if (editingGoalId) {
+    const g = state.goals.find(x => x.id === editingGoalId);
+    Object.assign(g, { name, targetAmount: amount, startDate: start, endDate: end, mode });
+  } else {
+    const maxOrder = Math.max(0, ...state.goals.filter(g => g.mode === "sequential").map(g => g.order || 0));
+    state.goals.push({
+      id: uuid(),
+      name, targetAmount: amount, startDate: start, endDate: end, mode,
+      order: mode === "sequential" ? maxOrder + 1 : 0,
+      createdAt: new Date().toISOString(),
+    });
+  }
+  saveData();
+  goalModal.classList.add("hidden");
+  renderSettings();
+  render();
+});
+document.getElementById("goalDelete").addEventListener("click", () => {
+  if (!editingGoalId) return;
+  if (!confirm("確定刪除此目標？相關記錄不會刪除，但將不再套用到此目標。")) return;
+  state.goals = state.goals.filter(g => g.id !== editingGoalId);
+  saveData();
+  goalModal.classList.add("hidden");
+  renderSettings();
+  render();
+});
+
+// ========== 主題 ==========
+document.getElementById("themeSelect").addEventListener("change", e => {
+  state.settings.theme = e.target.value;
+  saveData();
+  applyTheme();
+});
+document.getElementById("themeBtn").addEventListener("click", () => {
+  const current = document.documentElement.getAttribute("data-theme");
+  state.settings.theme = current === "dark" ? "light" : "dark";
+  saveData();
+  applyTheme();
+});
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+  if (state.settings.theme === "auto") applyTheme();
+});
+
+// ========== 匯入匯出 ==========
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `savings-tracker-${todayISO()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+document.getElementById("importBtn").addEventListener("click", () => document.getElementById("importFile").click());
+document.getElementById("importFile").addEventListener("change", e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const obj = JSON.parse(ev.target.result);
+      if (!obj.version || !Array.isArray(obj.goals) || !Array.isArray(obj.entries)) {
+        alert("檔案格式不正確"); return;
+      }
+      if (!confirm("匯入會覆蓋目前所有資料，確定？")) return;
+      state = obj;
+      if (!state.settings) state.settings = { theme: "auto" };
+      saveData();
+      applyTheme();
+      render();
+      renderSettings();
+      alert("匯入成功");
+    } catch (err) {
+      alert("匯入失敗：" + err.message);
+    }
+  };
+  reader.readAsText(f);
+  e.target.value = "";
+});
+document.getElementById("clearBtn").addEventListener("click", () => {
+  if (!confirm("確定清除全部資料？此動作無法復原。")) return;
+  if (!confirm("再次確認：所有目標與紀錄都會消失。")) return;
+  state = defaultData();
+  saveData();
+  applyTheme();
+  render();
+  renderSettings();
+});
+
+// ========== 初始化 ==========
+applyTheme();
+render();
+</script>
+</body>
+</html>
